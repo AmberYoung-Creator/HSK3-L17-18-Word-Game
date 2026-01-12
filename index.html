@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chinese Character Learning App</title>
+    <script src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        
+        .chinese-font {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        .card {
+            perspective: 1000px;
+        }
+        
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        
+        .progress-bar {
+            transition: width 0.5s ease-in-out;
+        }
+        
+        .drag-item {
+            touch-action: none;
+        }
+        
+        .correct-answer {
+            animation: correct-pulse 0.5s;
+        }
+        
+        .incorrect-answer {
+            animation: incorrect-shake 0.5s;
+        }
+        
+        @keyframes correct-pulse {
+            0% { background-color: #d1fae5; }
+            50% { background-color: #a7f3d0; }
+            100% { background-color: #d1fae5; }
+        }
+        
+        @keyframes incorrect-shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-green-50 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Word list data - Lessons 17 & 18
+        const wordLists = {
+            L17: [
+                { chinese: "爱好", english: "hobby, interest", russian: "хобби, интерес", pinyin: "àihào", lesson: "3-L17" },
+                { chinese: "办法", english: "solution, way, approach", russian: "решение, способ, подход", pinyin: "bànfǎ", lesson: "3-L17" },
+                { chinese: "饱", english: "full, having eaten one's fill", russian: "сытый, наевшийся", pinyin: "bǎo", lesson: "3-L17" },
+                { chinese: "必须", english: "must", russian: "должен", pinyin: "bìxū", lesson: "3-L17" },
+                { chinese: "冬天", english: "winter", russian: "зима", pinyin: "dōngtiān", lesson: "3-L17" },
+                { chinese: "根据", english: "according to, based on", russian: "согласно, на основе", pinyin: "gēnjù", lesson: "3-L17" },
+                { chinese: "后来", english: "later, afterwards", russian: "позже, потом", pinyin: "hòulái", lesson: "3-L17" },
+                { chinese: "决定", english: "to decide", russian: "решать", pinyin: "juédìng", lesson: "3-L17" },
+                { chinese: "渴", english: "thirsty", russian: "жаждущий", pinyin: "kě", lesson: "3-L17" },
+                { chinese: "邻居", english: "neighbour", russian: "сосед", pinyin: "línjū", lesson: "3-L17" },
+                { chinese: "请假", english: "to ask for a leave", russian: "просить отпуск", pinyin: "qǐng jià", lesson: "3-L17" },
+                { chinese: "为了", english: "for the sake of", russian: "ради", pinyin: "wèile", lesson: "3-L17" },
+                { chinese: "选择", english: "to choose", russian: "выбирать", pinyin: "xuǎnzé", lesson: "3-L17" },
+                { chinese: "一共", english: "in total", russian: "всего", pinyin: "yígòng", lesson: "3-L17" }
+            ],
+            L18: [
+                { chinese: "不但……而且……", english: "not only... but also...", russian: "не только... но и...", pinyin: "búdàn…érqiě...", lesson: "3-L18" },
+                { chinese: "地", english: "used to connect an adverbial modifier and the verb it modifies", russian: "используется для связи наречия и глагола", pinyin: "de", lesson: "3-L18" },
+                { chinese: "动物", english: "animal", russian: "животное", pinyin: "dòngwù", lesson: "3-L18" },
+                { chinese: "段", english: "used for sections or periods", russian: "используется для разделов или периодов", pinyin: "duàn", lesson: "3-L18" },
+                { chinese: "关于", english: "about, regarding", russian: "о, относительно", pinyin: "guānyú", lesson: "3-L18" },
+                { chinese: "国家", english: "country, nation", russian: "страна, нация", pinyin: "guójiā", lesson: "3-L18" },
+                { chinese: "机会", english: "opportunity", russian: "возможность", pinyin: "jīhuì", lesson: "3-L18" },
+                { chinese: "奇怪", english: "strange, odd", russian: "странный, необычный", pinyin: "qíguài", lesson: "3-L18" },
+                { chinese: "同意", english: "to agree", russian: "соглашаться", pinyin: "tóngyì", lesson: "3-L18" },
+                { chinese: "万", english: "ten thousand", russian: "десять тысяч", pinyin: "wàn", lesson: "3-L18" },
+                { chinese: "相信", english: "to believe", russian: "верить", pinyin: "xiāngxìn", lesson: "3-L18" },
+                { chinese: "向", english: "towards", russian: "к, в направлении", pinyin: "xiàng", lesson: "3-L18" },
+                { chinese: "有名", english: "famous", russian: "известный", pinyin: "yǒumíng", lesson: "3-L18" },
+                { chinese: "只", english: "used for certain animals", russian: "используется для некоторых животных", pinyin: "zhī", lesson: "3-L18" },
+                { chinese: "种", english: "kind, type", russian: "вид, тип", pinyin: "zhǒng", lesson: "3-L18" },
+                { chinese: "嘴", english: "mouth", russian: "рот", pinyin: "zuǐ", lesson: "3-L18" }
+            ]
+        };
+
+        // Combine L17 and L18 for the third deck
+        wordLists.L17L18 = [...wordLists.L17, ...wordLists.L18];
+
+        // Text-to-speech function
+        const speakText = (text, lang = 'zh-CN') => {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = lang;
+                utterance.rate = 0.8;
+                window.speechSynthesis.speak(utterance);
+            }
+        };
+
+        // Main App Component
+        const App = () => {
+            const [currentMode, setCurrentMode] = React.useState('flashcard');
+            const [currentDeck, setCurrentDeck] = React.useState('L17');
+            const [progress, setProgress] = React.useState({});
+            const [showWordList, setShowWordList] = React.useState(false);
+
+            // Load progress from localStorage on initial render
+            React.useEffect(() => {
+                const savedProgress = localStorage.getItem('chineseLearningProgress');
+                if (savedProgress) {
+                    setProgress(JSON.parse(savedProgress));
+                }
+            }, []);
+
+            // Save progress to localStorage whenever it changes
+            React.useEffect(() => {
+                localStorage.setItem('chineseLearningProgress', JSON.stringify(progress));
+            }, [progress]);
+
+            // Update progress for a word
+            const updateProgress = (word, masteryLevel) => {
+                setProgress(prev => ({
+                    ...prev,
+                    [word]: masteryLevel
+                }));
+            };
+
+            // Reset progress
+            const resetProgress = () => {
+                if (window.confirm('Are you sure you want to reset all progress?')) {
+                    setProgress({});
+                }
+            };
+
+            // Calculate statistics
+            const calculateStats = () => {
+                const words = wordLists[currentDeck];
+                const mastered = words.filter(word => progress[word.chinese] >= 4).length;
+                const total = words.length;
+                const percentage = total > 0 ? Math.round((mastered / total) * 100) : 0;
+                
+                return { mastered, total, percentage };
+            };
+
+            const stats = calculateStats();
+
+            return (
+                <div className="min-h-screen p-4 max-w-6xl mx-auto">
+                    {/* Header */}
+                    <header className="text-center mb-8">
+                        <h1 className="text-3xl md:text-4xl font-bold text-blue-600 mb-2 chinese-font">
+                            Chinese Character Learning
+                        </h1>
+                        <p className="text-lg text-gray-600">Chinese Character Learning App - HSK Level 3</p>
+                    </header>
+
+                    {/* Mode Selection */}
+                    <div className="flex flex-wrap justify-center gap-4 mb-6">
+                        <button 
+                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${currentMode === 'flashcard' ? 'bg-blue-500 text-white' : 'bg-white text-blue-500 border border-blue-500'}`}
+                            onClick={() => setCurrentMode('flashcard')}
+                        >
+                            Flashcards
+                        </button>
+                        <button 
+                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${currentMode === 'quiz' ? 'bg-blue-500 text-white' : 'bg-white text-blue-500 border border-blue-500'}`}
+                            onClick={() => setCurrentMode('quiz')}
+                        >
+                            Quiz
+                        </button>
+                        <button 
+                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${currentMode === 'type' ? 'bg-blue-500 text-white' : 'bg-white text-blue-500 border border-blue-500'}`}
+                            onClick={() => setCurrentMode('type')}
+                        >
+                            Type It
+                        </button>
+                        <button 
+                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${currentMode === 'game' ? 'bg-blue-500 text-white' : 'bg-white text-blue-500 border border-blue-500'}`}
+                            onClick={() => setCurrentMode('game')}
+                        >
+                            Matching Game
+                        </button>
+                    </div>
+
+                    {/* Deck Selection */}
+                    <div className="flex justify-center mb-6">
+                        <div className="bg-white rounded-lg p-2 shadow-md">
+                            <label className="mr-2 font-medium">Deck:</label>
+                            <select 
+                                className="border rounded px-3 py-1"
+                                value={currentDeck}
+                                onChange={(e) => setCurrentDeck(e.target.value)}
+                            >
+                                <option value="L17">Lesson 17</option>
+                                <option value="L18">Lesson 18</option>
+                                <option value="L17L18">Lessons 17 & 18</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Progress Stats */}
+                    <div className="bg-white rounded-lg shadow-md p-4 mb-6">
+                        <div className="flex justify-between items-center mb-2">
+                            <h2 className="text-xl font-bold text-gray-800">Progress</h2>
+                            <button 
+                                className="text-sm bg-red-100 text-red-600 px-3 py-1 rounded hover:bg-red-200 transition-colors"
+                                onClick={resetProgress}
+                            >
+                                Reset Progress
+                            </button>
+                        </div>
+                        <div className="flex items-center">
+                            <div className="w-full bg-gray-200 rounded-full h-4 mr-4">
+                                <div 
+                                    className="progress-bar bg-green-500 h-4 rounded-full" 
+                                    style={{ width: `${stats.percentage}%` }}
+                                ></div>
+                            </div>
+                            <span className="font-medium">{stats.mastered}/{stats.total} ({stats.percentage}%)</span>
+                        </div>
+                    </div>
+
+                    {/* Main Content Area */}
+                    <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+                        {currentMode === 'flashcard' && (
+                            <FlashcardMode 
+                                deck={wordLists[currentDeck]} 
+                                progress={progress}
+                                updateProgress={updateProgress}
+                            />
+                        )}
+                        {currentMode === 'quiz' && (
+                            <QuizMode 
+                                deck={wordLists[currentDeck]} 
+                                progress={progress}
+                                updateProgress={updateProgress}
+                            />
+                        )}
+                        {currentMode === 'type' && (
+                            <TypeMode 
+                                deck={wordLists[currentDeck]} 
+                                progress={progress}
+                                updateProgress={updateProgress}
+                            />
+                        )}
+                        {currentMode === 'game' && (
+                            <GameMode 
+                                deck={wordLists[currentDeck]} 
+                                progress={progress}
+                                updateProgress={updateProgress}
+                            />
+                        )}
+                    </div>
+
+                    {/* Word List Toggle */}
+                    <div className="text-center mb-4">
+                        <button 
+                            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                            onClick={() => setShowWordList(!showWordList)}
+                        >
+                            {showWordList ? 'Hide' : 'Show'} Word List
+                        </button>
+                    </div>
+
+                    {/* Word List */}
+                    {showWordList && (
+                        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+                            <h2 className="text-2xl font-bold text-center mb-4 text-gray-800">Word List</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {wordLists[currentDeck].map((word, index) => (
+                                    <div 
+                                        key={index} 
+                                        className={`border rounded-lg p-3 flex flex-col items-center ${progress[word.chinese] >= 4 ? 'bg-green-50 border-green-300' : progress[word.chinese] > 0 ? 'bg-yellow-50 border-yellow-300' : 'bg-gray-50'}`}
+                                    >
+                                        <div className="text-2xl font-bold mb-1 chinese-font">{word.chinese}</div>
+                                        <div className="text-gray-700">{word.english}</div>
+                                        <div className="text-gray-600 text-sm">{word.russian}</div>
+                                        <div className="mt-2 text-xs text-gray-500">{word.lesson}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Footer */}
+                    <footer className="text-center text-gray-500 text-sm mt-8">
+                        <p>Designed for Chinese learners - HSK Level 3</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        // Flashcard Mode Component
+        const FlashcardMode = ({ deck, progress, updateProgress }) => {
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            const [isFlipped, setIsFlipped] = React.useState(false);
+            const [showAll, setShowAll] = React.useState(false);
+
+            const currentWord = deck[currentIndex];
+
+            // Handle keyboard shortcuts
+            React.useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (e.code === 'Space') {
+                        e.preventDefault();
+                        setIsFlipped(!isFlipped);
+                    } else if (e.code === 'KeyK' && isFlipped) {
+                        // Knew it
+                        updateProgress(currentWord.chinese, Math.min(5, (progress[currentWord.chinese] || 0) + 1));
+                        nextCard();
+                    } else if (e.code === 'KeyA' && isFlipped) {
+                        // Again
+                        updateProgress(currentWord.chinese, Math.max(0, (progress[currentWord.chinese] || 0) - 1));
+                        nextCard();
+                    } else if (e.code === 'KeyV') {
+                        // Voice
+                        if (isFlipped) {
+                            speakText(currentWord.english, 'en-US');
+                        } else {
+                            speakText(currentWord.chinese);
+                        }
+                    }
+                };
+
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [isFlipped, currentIndex, currentWord]);
+
+            const nextCard = () => {
+                setIsFlipped(false);
+                setCurrentIndex((currentIndex + 1) % deck.length);
+            };
+
+            const prevCard = () => {
+                setIsFlipped(false);
+                setCurrentIndex((currentIndex - 1 + deck.length) % deck.length);
+            };
+
+            const flipCard = () => {
+                setIsFlipped(!isFlipped);
+            };
+
+            const handleKnewIt = () => {
+                updateProgress(currentWord.chinese, Math.min(5, (progress[currentWord.chinese] || 0) + 1));
+                nextCard();
+            };
+
+            const handleAgain = () => {
+                updateProgress(currentWord.chinese, Math.max(0, (progress[currentWord.chinese] || 0) - 1));
+                nextCard();
+            };
+
+            const handleVoice = () => {
+                if (isFlipped) {
+                    speakText(currentWord.english, 'en-US');
+                } else {
+                    speakText(currentWord.chinese);
+                }
+            };
+
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Flashcards</h2>
+                        <div className="text-gray-600">
+                            {currentIndex + 1} / {deck.length}
+                        </div>
+                    </div>
+
+                    <div className="flex justify-center mb-6">
+                        <div 
+                            className={`card w-full max-w-md h-64 cursor-pointer ${isFlipped ? 'flipped' : ''}`}
+                            onClick={flipCard}
+                        >
+                            <div className="card-inner w-full h-full">
+                                {/* Front of card */}
+                                <div className="card-front bg-blue-50 border-2 border-blue-200 rounded-xl flex flex-col items-center justify-center p-4">
+                                    <div className="text-4xl font-bold mb-4 chinese-font">{currentWord.chinese}</div>
+                                    <div className="text-gray-500">Click or press Space to flip</div>
+                                </div>
+                                
+                                {/* Back of card */}
+                                <div className="card-back bg-green-50 border-2 border-green-200 rounded-xl flex flex-col items-center justify-center p-4">
+                                    <div className="text-3xl font-bold mb-2 chinese-font">{currentWord.chinese}</div>
+                                    <div className="text-xl text-gray-700 mb-1">{currentWord.english}</div>
+                                    <div className="text-lg text-gray-600">{currentWord.russian}</div>
+                                    <div className="mt-4 text-gray-500 text-sm">{currentWord.lesson}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap justify-center gap-4 mt-6">
+                        <button 
+                            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                            onClick={handleVoice}
+                        >
+                            🔊 Voice (V)
+                        </button>
+                        <button 
+                            className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                            onClick={handleKnewIt}
+                            disabled={!isFlipped}
+                        >
+                            Knew It (K)
+                        </button>
+                        <button 
+                            className="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors"
+                            onClick={handleAgain}
+                            disabled={!isFlipped}
+                        >
+                            Again (A)
+                        </button>
+                        <button 
+                            className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
+                            onClick={prevCard}
+                        >
+                            ← Previous
+                        </button>
+                        <button 
+                            className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
+                            onClick={nextCard}
+                        >
+                            Next →
+                        </button>
+                    </div>
+
+                    <div className="mt-6 text-center text-gray-600">
+                        <p>Keyboard shortcuts: Space (flip), K (knew it), A (again), V (voice)</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // Quiz Mode Component
+        const QuizMode = ({ deck, progress, updateProgress }) => {
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            const [options, setOptions] = React.useState([]);
+            const [selectedOption, setSelectedOption] = React.useState(null);
+            const [showResult, setShowResult] = React.useState(false);
+            const [score, setScore] = React.useState(0);
+
+            const currentWord = deck[currentIndex];
+
+            // Generate multiple choice options
+            React.useEffect(() => {
+                if (deck.length > 0) {
+                    const correctAnswer = currentWord.chinese;
+                    const otherWords = deck
+                        .filter(word => word.chinese !== correctAnswer)
+                        .sort(() => 0.5 - Math.random())
+                        .slice(0, 3)
+                        .map(word => word.chinese);
+                    
+                    const allOptions = [correctAnswer, ...otherWords];
+                    setOptions(allOptions.sort(() => 0.5 - Math.random()));
+                }
+            }, [currentIndex, deck]);
+
+            const handleOptionSelect = (option) => {
+                if (showResult) return;
+                
+                setSelectedOption(option);
+                setShowResult(true);
+                
+                if (option === currentWord.chinese) {
+                    setScore(score + 1);
+                    updateProgress(currentWord.chinese, Math.min(5, (progress[currentWord.chinese] || 0) + 1));
+                    speakText(currentWord.chinese);
+                } else {
+                    updateProgress(currentWord.chinese, Math.max(0, (progress[currentWord.chinese] || 0) - 1));
+                }
+            };
+
+            const nextQuestion = () => {
+                setSelectedOption(null);
+                setShowResult(false);
+                setCurrentIndex((currentIndex + 1) % deck.length);
+            };
+
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Multiple Choice Quiz</h2>
+                        <div className="text-gray-600">
+                            Score: {score} | {currentIndex + 1} / {deck.length}
+                        </div>
+                    </div>
+
+                    <div className="text-center mb-8">
+                        <div className="text-xl text-gray-700 mb-2">What is the Chinese character for:</div>
+                        <div className="text-2xl font-bold mb-1">{currentWord.english}</div>
+                        <div className="text-lg text-gray-600">{currentWord.russian}</div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        {options.map((option, index) => (
+                            <button
+                                key={index}
+                                className={`p-4 border rounded-lg text-lg chinese-font transition-colors ${
+                                    showResult 
+                                        ? option === currentWord.chinese 
+                                            ? 'bg-green-200 border-green-500 correct-answer' 
+                                            : option === selectedOption 
+                                                ? 'bg-red-200 border-red-500 incorrect-answer' 
+                                                : 'bg-gray-100'
+                                        : 'bg-white hover:bg-blue-50'
+                                }`}
+                                onClick={() => handleOptionSelect(option)}
+                            >
+                                {option}
+                            </button>
+                        ))}
+                    </div>
+
+                    {showResult && (
+                        <div className="text-center mb-6">
+                            {selectedOption === currentWord.chinese ? (
+                                <div className="text-green-600 text-xl font-bold mb-4">Correct! 🎉</div>
+                            ) : (
+                                <div className="text-red-600 text-xl font-bold mb-4">
+                                    Incorrect. The answer is: <span className="chinese-font">{currentWord.chinese}</span>
+                                </div>
+                            )}
+                            <button 
+                                className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                                onClick={nextQuestion}
+                            >
+                                Next Question
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // Type Mode Component
+        const TypeMode = ({ deck, progress, updateProgress }) => {
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            const [userInput, setUserInput] = React.useState('');
+            const [showResult, setShowResult] = React.useState(false);
+            const [isCorrect, setIsCorrect] = React.useState(false);
+            const [score, setScore] = React.useState(0);
+
+            const currentWord = deck[currentIndex];
+
+            const handleCheck = () => {
+                const correct = userInput.trim() === currentWord.chinese;
+                setIsCorrect(correct);
+                setShowResult(true);
+                
+                if (correct) {
+                    setScore(score + 1);
+                    updateProgress(currentWord.chinese, Math.min(5, (progress[currentWord.chinese] || 0) + 1));
+                    speakText(currentWord.chinese);
+                } else {
+                    updateProgress(currentWord.chinese, Math.max(0, (progress[currentWord.chinese] || 0) - 1));
+                }
+            };
+
+            const nextWord = () => {
+                setUserInput('');
+                setShowResult(false);
+                setIsCorrect(false);
+                setCurrentIndex((currentIndex + 1) % deck.length);
+            };
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter') {
+                    if (showResult) {
+                        nextWord();
+                    } else {
+                        handleCheck();
+                    }
+                }
+            };
+
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Type It</h2>
+                        <div className="text-gray-600">
+                            Score: {score} | {currentIndex + 1} / {deck.length}
+                        </div>
+                    </div>
+
+                    <div className="text-center mb-8">
+                        <div className="text-xl text-gray-700 mb-2">Type the Chinese character for:</div>
+                        <div className="text-2xl font-bold mb-1">{currentWord.english}</div>
+                        <div className="text-lg text-gray-600">{currentWord.russian}</div>
+                    </div>
+
+                    <div className="flex flex-col items-center mb-6">
+                        <input
+                            type="text"
+                            value={userInput}
+                            onChange={(e) => setUserInput(e.target.value)}
+                            onKeyPress={handleKeyPress}
+                            className="w-full max-w-md p-3 border border-gray-300 rounded-lg text-xl chinese-font text-center mb-4"
+                            placeholder="Type the Chinese character here"
+                            disabled={showResult}
+                            autoFocus
+                        />
+                        
+                        {!showResult ? (
+                            <button 
+                                className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                                onClick={handleCheck}
+                            >
+                                Check Answer
+                            </button>
+                        ) : (
+                            <div className="text-center">
+                                {isCorrect ? (
+                                    <div className="text-green-600 text-xl font-bold mb-4">Correct! 🎉</div>
+                                ) : (
+                                    <div className="text-red-600 text-xl font-bold mb-4">
+                                        The correct answer is: <span className="chinese-font">{currentWord.chinese}</span>
+                                    </div>
+                                )}
+                                <button 
+                                    className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                                    onClick={nextWord}
+                                >
+                                    Next Word
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Game Mode Component
+        const GameMode = ({ deck, progress, updateProgress }) => {
+            const [pairs, setPairs] = React.useState([]);
+            const [draggedItem, setDraggedItem] = React.useState(null);
+            const [matchedPairs, setMatchedPairs] = React.useState([]);
+            const [gameComplete, setGameComplete] = React.useState(false);
+
+            // Initialize the game
+            React.useEffect(() => {
+                resetGame();
+            }, [deck]);
+
+            const resetGame = () => {
+                // Create pairs: Chinese characters and their English translations
+                const wordPairs = deck.map(word => ({
+                    id: word.chinese,
+                    chinese: word.chinese,
+                    english: word.english,
+                    russian: word.russian
+                }));
+                
+                // Shuffle the pairs
+                const shuffled = [...wordPairs].sort(() => 0.5 - Math.random());
+                setPairs(shuffled);
+                setMatchedPairs([]);
+                setGameComplete(false);
+            };
+
+            const handleDragStart = (e, item) => {
+                setDraggedItem(item);
+                e.dataTransfer.setData('text/plain', item.id);
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+            };
+
+            const handleDrop = (e, targetItem) => {
+                e.preventDefault();
+                
+                if (draggedItem && draggedItem.id === targetItem.id) {
+                    // Correct match
+                    setMatchedPairs([...matchedPairs, draggedItem.id]);
+                    updateProgress(draggedItem.chinese, Math.min(5, (progress[draggedItem.chinese] || 0) + 1));
+                    speakText(draggedItem.chinese);
+                    
+                    // Check if game is complete
+                    if (matchedPairs.length + 1 === pairs.length) {
+                        setGameComplete(true);
+                    }
+                }
+                
+                setDraggedItem(null);
+            };
+
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Matching Game</h2>
+                        <button 
+                            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                            onClick={resetGame}
+                        >
+                            New Game
+                        </button>
+                    </div>
+
+                    {gameComplete ? (
+                        <div className="text-center py-12">
+                            <div className="text-4xl text-green-600 font-bold mb-4">Congratulations! 🎉</div>
+                            <div className="text-xl text-gray-700 mb-6">You've matched all the pairs!</div>
+                            <button 
+                                className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-lg"
+                                onClick={resetGame}
+                            >
+                                Play Again
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="text-center mb-6">
+                                <div className="text-lg text-gray-700">
+                                    Drag the Chinese characters to their English meanings
+                                </div>
+                                <div className="text-gray-600 mt-2">
+                                    Matched: {matchedPairs.length} / {pairs.length}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Chinese Characters */}
+                                <div className="bg-blue-50 rounded-lg p-4">
+                                    <h3 className="text-xl font-bold text-center mb-4 text-blue-700">Chinese Characters</h3>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {pairs.map((pair) => (
+                                            <div
+                                                key={pair.id}
+                                                draggable
+                                                onDragStart={(e) => handleDragStart(e, pair)}
+                                                className={`drag-item p-3 border-2 border-blue-300 rounded-lg text-center text-xl chinese-font cursor-move transition-colors ${
+                                                    matchedPairs.includes(pair.id) 
+                                                        ? 'bg-green-200 border-green-500 opacity-50' 
+                                                        : 'bg-white hover:bg-blue-100'
+                                                }`}
+                                            >
+                                                {pair.chinese}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* English Meanings */}
+                                <div className="bg-green-50 rounded-lg p-4">
+                                    <h3 className="text-xl font-bold text-center mb-4 text-green-700">English Meanings</h3>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {pairs
+                                            .sort(() => 0.5 - Math.random())
+                                            .map((pair) => (
+                                                <div
+                                                    key={pair.id}
+                                                    onDragOver={handleDragOver}
+                                                    onDrop={(e) => handleDrop(e, pair)}
+                                                    className={`p-3 border-2 border-green-300 rounded-lg text-center transition-colors ${
+                                                        matchedPairs.includes(pair.id) 
+                                                            ? 'bg-green-200 border-green-500' 
+                                                            : 'bg-white hover:bg-green-100'
+                                                    }`}
+                                                >
+                                                    {pair.english}
+                                                    <div className="text-sm text-gray-600 mt-1">{pair.russian}</div>
+                                                </div>
+                                            ))
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            );
+        };
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
